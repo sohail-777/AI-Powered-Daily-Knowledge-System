@@ -1,0 +1,19 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: dks
+      POSTGRES_PASSWORD: dks
+      POSTGRES_DB: dks
+    ports:
+      - "5432:5432"
+    volumes:
+      - dks-pgdata:/var/lib/postgresql/data
+      - ./docker/init-test-db.sql:/docker-entrypoint-initdb.d/10-init-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dks -d dks"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+volumes:
+  dks-pgdata:

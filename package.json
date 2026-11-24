@@ -1,0 +1,34 @@
+{
+  "name": "daily-knowledge-system",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AI-Powered Daily Knowledge System: local-first outliner PWA, Node API, PostgreSQL, provider-independent AI",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*",
+    "e2e"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,green \"npm run dev -w @dks/api\" \"npm run dev -w @dks/web\"",
+    "db:up": "docker compose up -d db",
+    "db:migrate": "npm run migrate -w @dks/api",
+    "db:seed": "npm run seed -w @dks/api",
+    "db:reset": "npm run reset -w @dks/api",
+    "build": "npm run build -w @dks/web",
+    "start": "npm run start -w @dks/api",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test -w @dks/shared && npm run test -w @dks/api && npm run test -w @dks/web && npm run test -w @dks/e2e",
+    "test:browser": "npm run test:browser -w @dks/e2e",
+    "demo:sync": "npm run demo -w @dks/e2e",
+    "docs:schemas": "npm run docs:schemas -w @dks/shared"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "concurrently": "^9.1.0",
+    "typescript": "^5.6.3"
+  }
+}
