@@ -192,6 +192,13 @@ async function applyUpdate(ctx: ApplyContext, op: Extract<SyncOp, { type: 'node.
     }
   }
 
+  // If this device's own change was dropped (lost the conflict, or a move was blocked), its local copy now differs from the
+  // server's. Give the node a fresh version so it is delivered again on the very next pull and the device converges.
+  if (conflicts.some((c) => c.loserDeviceId === deviceId) && changedFields.size === 0) {
+    version = await nextSeq(tx, ws);
+    await tx.query('UPDATE nodes SET version = $3 WHERE id = $1 AND workspace_id = $2', [row.id, ws, version]);
+  }
+
   for (const c of conflicts) await recordConflict(ctx, c);
   if (conflicts.length) return { status: 'conflict', ...(version !== undefined ? { version } : {}), reason: conflicts[0]!.kind };
   return applied ? { status: 'applied', version } : { status: 'noop', reason: 'no_change' };

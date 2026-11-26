@@ -207,6 +207,30 @@ describe('conflict rule: edit vs edit', () => {
   });
 });
 
+describe('losing device converges', () => {
+  it('when an incoming edit loses, the node is re-delivered on the next pull so the loser\'s local copy is corrected', async () => {
+    const id = newId();
+    await push(h.app, a, DEV_A, [createOp(id, { content: 'original' })]);
+    const base = (await pull(h.app, a, DEV_B)).nodes[0]!.version;
+    await push(h.app, a, DEV_A, [updateOp(id, { content: 'winner' }, base, newId(), 9_000)]);
+    const cursorAfterWinner = (await pull(h.app, a, DEV_B)).cursor;   // B has now pulled past the winning change
+    await push(h.app, a, DEV_B, [updateOp(id, { content: 'late loser' }, base, newId(), 5_000)]);
+    const next = await pull(h.app, a, DEV_B, cursorAfterWinner);
+    expect(next.nodes.map((n) => [n.id, n.content])).toEqual([[id, 'winner']]);
+  });
+
+  it('a blocked move (cycle) is also re-delivered, so the moving device drops its impossible local placement', async () => {
+    const x = newId(), y = newId();
+    await push(h.app, a, DEV_A, [createOp(x), createOp(y, { position: 'W' })]);
+    const base = (await pull(h.app, a, DEV_A)).nodes.reduce((m, n) => Math.max(m, n.version), 0);
+    await push(h.app, a, DEV_A, [updateOp(x, { placement: { parentId: y, position: 'V' } }, base)]);
+    const cursor = (await pull(h.app, a, DEV_B)).cursor;
+    await push(h.app, a, DEV_B, [updateOp(y, { placement: { parentId: x, position: 'V' } }, base)]);
+    const next = await pull(h.app, a, DEV_B, cursor);
+    expect(next.nodes.find((n) => n.id === y)).toMatchObject({ parentId: null });
+  });
+});
+
 describe('conflict rule: edit vs delete', () => {
   it('edit after the node was deleted elsewhere: delete wins, edit text is returned to the editor', async () => {
     const id = newId();
