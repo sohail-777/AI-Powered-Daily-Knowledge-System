@@ -44,9 +44,13 @@ export function AiPanel({ date, selectedId, onClose }: { date: string; selectedI
   const tooLong = useMemo(() => toOutlineText(nodes, effectiveScope === 'bullet' ? selectedId : null).length > LIMITS.aiInputMax, [nodes, effectiveScope, selectedId]);
 
   // when the text being analysed changes, proposals made from older text are stale
+  // (changes caused by applying a suggestion do not count: ignoreChangesUntil covers the live-query echo of our own write)
   const lastInput = useRef(input);
+  const ignoreChangesUntil = useRef(0);
   useEffect(() => {
-    if (lastInput.current !== input && (summary || items.length || tags.length)) setNotice('The note changed since these suggestions were made. Run the action again for fresh ones.');
+    if (lastInput.current !== input && Date.now() > ignoreChangesUntil.current && (summary || items.length || tags.length)) {
+      setNotice('The note changed since these suggestions were made. Run the action again for fresh ones.');
+    }
     lastInput.current = input;
   }, [input, summary, items.length, tags.length]);
 
@@ -79,6 +83,7 @@ export function AiPanel({ date, selectedId, onClose }: { date: string; selectedI
   const tagTargets = effectiveScope === 'bullet' && selectedId ? [selectedId] : nodes.filter((n) => n.parentId === null && n.content.trim()).map((n) => n.id);
 
   async function applySelected() {
+    ignoreChangesUntil.current = Date.now() + 2000;
     let made = 0;
     const toCreate: Array<{ p: ItemProposal; aiOutputId: string | null }> = [];
     if (summary?.status === 'accepted') toCreate.push({ p: summary, aiOutputId: outputIds.current.summarize ?? null });

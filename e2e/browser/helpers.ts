@@ -9,6 +9,7 @@ export async function signIn(page: Page) {
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { level: 1 }).first()).toContainText(/\d{4}/);
   await expect(page.getByTestId('sync-status')).toContainText('Synced', { timeout: 20_000 });
+  await expect(page.locator('li.row').first()).toBeVisible(); // seeded page has rendered from the local store
 }
 
 export const syncStatus = (page: Page) => page.getByTestId('sync-status');

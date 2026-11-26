@@ -32,13 +32,12 @@ export function DatePicker({ value, withContent, onPick, onClose }: { value: str
         <strong aria-live="polite">{MONTHS[ym.m - 1]} {ym.y}</strong>
         <button type="button" className="btn ghost" onClick={() => shift(1)} aria-label="Next month">›</button>
       </div>
-      <div className="dp-grid" role="grid">
-        {DOW.map((d) => <span key={d} className="dow" role="columnheader">{d}</span>)}
+      <div className="dp-grid" role="group" aria-label="Days of the month">
+        {DOW.map((d) => <span key={d} className="dow" aria-hidden="true">{d}</span>)}
         {cells.map((d, i) => d === null ? <span key={`e${i}`} /> : (
           <button
             key={d}
             type="button"
-            role="gridcell"
             className={`day${key(d) === today ? ' today' : ''}${key(d) === value ? ' sel' : ''}`}
             aria-pressed={key(d) === value}
             aria-current={key(d) === today ? 'date' : undefined}
