@@ -1,0 +1,86 @@
+erDiagram
+  users ||--|| workspaces : owns
+  users ||--o{ devices : "signs in from"
+  workspaces ||--o{ devices : has
+  workspaces ||--o{ daily_notes : has
+  workspaces ||--o{ nodes : has
+  workspaces ||--o{ tags : has
+  workspaces ||--o{ ai_jobs : has
+  workspaces ||--o{ sync_operations : logs
+  workspaces ||--o{ sync_conflicts : records
+  daily_notes ||--o{ nodes : "one page per date"
+  nodes ||--o{ nodes : "parent_id (tree)"
+  nodes }o--|| node_types : "typed as"
+  nodes }o--o| nodes : "link_target_id"
+  nodes ||--o{ node_tags : tagged
+  tags ||--o{ node_tags : applied
+  ai_jobs ||--o| ai_outputs : "produces (validated)"
+  ai_outputs ||--o{ nodes : "source_ai_output_id"
+  ai_outputs ||--o{ node_tags : "ai_output_id"
+  devices ||--o{ sync_operations : sends
+
+  users { uuid id PK
+          text email UK "lower() unique"
+          text password_hash
+          text display_name }
+  workspaces { uuid id PK
+               uuid owner_id FK "unique"
+               bigint change_seq "sync cursor" }
+  devices { uuid id PK "client generated"
+            uuid workspace_id FK
+            bigint last_pull_cursor }
+  node_types { text code PK
+               text label
+               smallint sort_order UK }
+  daily_notes { uuid id PK "uuidv5(date, workspace)"
+                uuid workspace_id FK
+                date note_date "UNIQUE(workspace,date)"
+                bigint version }
+  nodes { uuid id PK "client generated"
+          uuid workspace_id FK
+          uuid daily_note_id FK
+          uuid parent_id FK "nullable"
+          text node_type FK
+          text content "max 10000"
+          text position "fractional index, COLLATE C"
+          bool done
+          bool collapsed
+          uuid link_target_id FK
+          uuid source_ai_output_id FK
+          bigint version "sync cursor"
+          jsonb field_meta "per-field clock"
+          timestamptz deleted_at "tombstone" }
+  tags { uuid id PK
+         uuid workspace_id FK
+         text name "UNIQUE(workspace, lower)"
+         bool is_category }
+  node_tags { uuid node_id PK,FK
+              uuid tag_id PK,FK
+              text source "user | ai"
+              uuid ai_output_id FK }
+  ai_jobs { uuid id PK
+            date note_date
+            uuid source_node_id "soft ref"
+            text kind "summarize|extract|classify"
+            text provider
+            text input_text
+            char input_hash "dedupe"
+            text status
+            int latency_ms }
+  ai_outputs { uuid id PK
+               uuid job_id FK,UK
+               text kind
+               jsonb output "Zod-validated"
+               timestamptz applied_at }
+  sync_operations { uuid op_id PK "idempotency key"
+                    uuid device_id FK
+                    text op_type
+                    jsonb payload
+                    text status
+                    bigint change_seq }
+  sync_conflicts { uuid id PK
+                   uuid node_id
+                   text kind
+                   uuid loser_device_id
+                   jsonb loser_value
+                   bigint change_seq }

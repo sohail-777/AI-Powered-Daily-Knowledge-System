@@ -112,7 +112,7 @@ export function AiPanel({ date, selectedId, onClose }: { date: string; selectedI
       <header className="ai-head">
         <div>
           <h2>✨ AI assistant</h2>
-          <p className="muted small">Suggested by AI. Review and edit before anything is added to your notes.</p>
+          <p className="muted small">Suggested by AI. Review before applying.</p>
         </div>
         <button type="button" className="btn ghost" onClick={onClose} aria-label="Close AI panel">✕</button>
       </header>

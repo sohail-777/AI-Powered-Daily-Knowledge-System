@@ -77,3 +77,60 @@ test.describe('sign in and the daily outliner', () => {
     await expect(page.getByRole('dialog', { name: 'Choose a date' })).toHaveCount(0);
   });
 });
+
+test.describe('drag & drop, collapse, links', () => {
+  test('drag reorders and re-parents bullets; collapse hides children; changes persist', async ({ page }) => {
+    await signIn(page);
+    await page.goto('/day/2031-06-01');
+    await page.getByRole('button', { name: 'Write your first bullet' }).click();
+    const ed = page.locator('textarea.editor');
+    const type = async (t: string) => { await expect(ed).toBeFocused(); await ed.fill(t); };
+    await type('One'); await ed.press('Enter'); await expect(ed).toHaveValue('');
+    await type('Two'); await ed.press('Enter'); await expect(ed).toHaveValue('');
+    await type('Three'); await ed.press('Escape');
+    await expect.poll(() => rowLevels(page)).toEqual(['1:One', '1:Two', '1:Three']);
+
+    // drag "Three" onto the top edge of "One" -> becomes first
+    const handle = page.locator('li.row', { hasText: 'Three' }).locator('button.handle');
+    await handle.dragTo(page.locator('li.row', { hasText: 'One' }).locator('.content'), { targetPosition: { x: 20, y: 2 } });
+    await expect.poll(() => rowLevels(page)).toEqual(['1:Three', '1:One', '1:Two']);
+
+    // drag "Two" into the middle of "One" -> becomes its child
+    await page.locator('li.row', { hasText: 'Two' }).locator('button.handle').dragTo(page.locator('li.row', { hasText: 'One' }).locator('.content'));
+    await expect.poll(() => rowLevels(page)).toEqual(['1:Three', '1:One', '2:Two']);
+
+    // collapse chevron hides the child, expand brings it back
+    await page.locator('li.row', { hasText: 'One' }).getByRole('button', { name: 'Collapse children' }).click();
+    await expect(page.locator('li.row', { hasText: 'Two' })).toHaveCount(0);
+    await page.reload();
+    await expect.poll(() => rowLevels(page)).toEqual(['1:Three', '1:One']);            // collapsed state persisted
+    await page.locator('li.row', { hasText: 'One' }).getByRole('button', { name: 'Expand children' }).click();
+    await expect.poll(() => rowLevels(page)).toEqual(['1:Three', '1:One', '2:Two']);
+  });
+
+  test('a link bullet references another bullet and navigates to it', async ({ page }) => {
+    await signIn(page);
+    const d = new Date(); d.setDate(d.getDate() - 2);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    await page.goto(`/day/${key}`);
+    const chip = page.locator('a.link-chip').first();
+    await expect(chip).toContainText('Outliner keyboard shortcuts agreed');
+    await chip.click();
+    await expect(page).toHaveURL(/node=/);
+    await expect(page.locator('li.row.flash, li.row').filter({ hasText: 'Outliner keyboard shortcuts agreed' }).first()).toBeVisible();
+  });
+
+  test('pick a link target for a new link bullet (works from local data)', async ({ page }) => {
+    await signIn(page);
+    await page.goto('/day/2031-06-02');
+    await page.getByRole('button', { name: 'Write your first bullet' }).click();
+    await page.locator('textarea.editor').fill('See the shortcut decision');
+    await page.locator('textarea.editor').press('Escape');
+    await page.getByLabel(/Bullet type: Text/).selectOption('link');
+    await page.getByRole('button', { name: /Choose a bullet to link to/ }).click();
+    const dialog = page.getByRole('dialog', { name: 'Link to a bullet' });
+    await dialog.getByLabel('Search your notes').fill('keyboard shortcuts agreed');
+    await dialog.getByRole('button', { name: /Outliner keyboard shortcuts agreed/ }).click();
+    await expect(page.locator('a.link-chip')).toContainText('Outliner keyboard shortcuts agreed');
+  });
+});

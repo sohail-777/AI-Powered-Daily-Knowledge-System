@@ -1,0 +1,15 @@
+flowchart TD
+  Op["Incoming node.update<br/>(baseVersion, ts, device)"] --> Del{"Node deleted<br/>on server?"}
+  Del -- yes --> R1["Reject edit. Delete wins.<br/>Record edit_deleted<br/>(your text returned to you)"]
+  Del -- no --> F["For each patched field"]
+  F --> Same{"value already<br/>equal?"}
+  Same -- yes --> Skip["skip (converged)"]
+  Same -- no --> Causal{"same device wrote stored value<br/>OR baseVersion >= field version?"}
+  Causal -- yes --> Apply["APPLY (edit made after seeing latest)"]
+  Causal -- no --> Conc["CONCURRENT edit"]
+  Conc --> Win{"later (ts, deviceId)<br/>wins"}
+  Win -- incoming --> A2["apply; record edit_edit<br/>loser = previous writer"]
+  Win -- stored --> A3["keep stored; record edit_edit<br/>loser = this device;<br/>touch node so it is re-delivered"]
+  F --> Pl{"placement change?"}
+  Pl --> Chk{"parent deleted? cycle?"}
+  Chk -- yes --> A4["do not move; record parent_deleted / cycle_prevented"]

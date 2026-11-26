@@ -1,0 +1,36 @@
+sequenceDiagram
+  autonumber
+  actor U as User
+  participant UI as React UI
+  participant LS as LocalStore
+  participant DB as IndexedDB
+  participant SE as SyncEngine
+  participant API as API /sync
+  participant PG as PostgreSQL
+
+  U->>UI: type / Enter / Tab (offline)
+  UI->>LS: command
+  LS->>DB: write node + outbox op (one transaction)
+  LS-->>UI: live query re-renders (instant, no network)
+  UI->>SE: notifyLocalChange()
+  SE-->>UI: status "Offline · 2 changes saved on this device"
+  Note over U,DB: refresh / close the browser: nodes and outbox survive
+  Note over SE: network returns ('online' event)
+  SE->>DB: claim oldest ops (status = sending)
+  SE->>API: POST /sync/push {deviceId, ops[opId...]}
+  API->>PG: BEGIN, lock workspace row
+  loop each op
+    API->>PG: seen opId? yes -> return stored result (no re-apply)
+    API->>PG: apply with conflict rule, record sync_operations
+  end
+  API->>PG: COMMIT
+  API-->>SE: results[]
+  SE->>DB: delete acknowledged ops
+  loop until hasMore = false
+    SE->>API: GET /sync/pull?cursor=N
+    API->>PG: REPEATABLE READ: nodes/notes/conflicts with version > N
+    API-->>SE: page + new cursor
+    SE->>DB: apply page + save cursor (one transaction, rebase pending ops)
+  end
+  SE-->>UI: status "Synced · up to date"
+  Note over SE,API: any failure: ops return to the queue with the SAME ids, retry with backoff 1s→30s

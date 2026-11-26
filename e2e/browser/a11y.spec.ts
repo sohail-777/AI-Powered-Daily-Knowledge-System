@@ -29,7 +29,7 @@ test.describe('accessibility (axe, WCAG 2.1 A/AA)', () => {
   test('offline state and error state remain readable', async ({ page, context }) => {
     await signIn(page);
     await context.setOffline(true);
-    await expect(page.getByText('You’re offline.')).toBeVisible();
+    await expect(page.getByText('You're offline.')).toBeVisible();
     await scan(page, 'offline banner + sync bar');
     await context.setOffline(false);
   });

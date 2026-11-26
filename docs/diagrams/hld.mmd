@@ -1,0 +1,41 @@
+flowchart LR
+  subgraph Browser["Browser (React + TypeScript PWA)"]
+    UI["UI layer<br/>Outliner · Day/Search pages<br/>AI review panel · Sync bar"]
+    Domain["Domain logic (pure)<br/>outline planners · markdown"]
+    Store["LocalStore<br/>local-first commands"]
+    IDB[("IndexedDB (Dexie)<br/>nodes · notes · outbox<br/>meta · conflicts")]
+    Sync["SyncEngine<br/>push · pull · retry/backoff"]
+    Remote["RemoteApi<br/>HTTP client (no keys)"]
+    SW["Service worker<br/>app-shell cache"]
+    UI --> Domain
+    UI --> Store
+    Store <--> IDB
+    Sync <--> Store
+    Sync --> Remote
+    UI -- "AI / search calls" --> Remote
+  end
+
+  subgraph Server["Node.js API (Express + TypeScript)"]
+    Auth["Auth (JWT)"]
+    SyncAPI["Sync module<br/>push (idempotent) · pull (cursor)<br/>conflict rule"]
+    Rest["Notes · Nodes · Search<br/>REST"]
+    AIS["AI service<br/>dedupe · timeout · Zod validation<br/>provenance"]
+    Prov{{"AIProvider interface"}}
+    AIS --> Prov
+  end
+
+  PG[("PostgreSQL<br/>users · workspaces · devices<br/>daily_notes · nodes · tags · node_tags<br/>ai_jobs · ai_outputs<br/>sync_operations · sync_conflicts")]
+  Mock["MockProvider<br/>(rule-based, offline)"]
+  LLM["OpenAI-compatible provider<br/>(key on server only)"]
+
+  Remote -- "HTTPS /api" --> Auth
+  Remote --> SyncAPI
+  Remote --> Rest
+  Remote --> AIS
+  SyncAPI --> PG
+  Rest --> PG
+  AIS --> PG
+  Auth --> PG
+  Prov --> Mock
+  Prov --> LLM
+  SW -. "serves shell offline" .- UI

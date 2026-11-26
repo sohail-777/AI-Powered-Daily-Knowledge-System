@@ -6,7 +6,7 @@ test.describe('AI review flow', () => {
     await signIn(page);
     await page.getByRole('button', { name: '✨ AI assistant' }).click();
     const panel = page.getByRole('complementary', { name: 'AI assistant' });
-    await expect(panel).toContainText('Suggested by AI');
+    await expect(panel).toContainText('Suggested by AI. Review before applying.');
     await expect(panel).toContainText('never changed by AI');
     await expect(panel).toContainText('Provider: mock');
 

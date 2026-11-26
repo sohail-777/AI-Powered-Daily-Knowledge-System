@@ -41,7 +41,7 @@ export function OfflineBanner() {
   if (s.online) return null;
   return (
     <div className="banner offline" role="status">
-      <strong>You’re offline.</strong> Changes are saved on this device and will sync when you’re back online.
+      <strong>You're offline.</strong> Changes are saved on this device and will sync later.
     </div>
   );
 }

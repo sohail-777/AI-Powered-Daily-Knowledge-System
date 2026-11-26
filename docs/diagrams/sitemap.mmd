@@ -1,0 +1,16 @@
+flowchart TD
+  Start(["Open app"]) --> Q{"Signed in?<br/>(token in localStorage)"}
+  Q -- no --> S["/signin<br/>S-01 Sign in / create account"]
+  S -- success --> D
+  Q -- yes --> D["/day/:date<br/>S-02 Daily outliner<br/>(today by default)"]
+  D --> DP["Date picker popover<br/>S-03"]
+  DP --> D
+  D --> AI["AI review panel (side panel)<br/>S-04 Summarise · Extract · Tags<br/>Accept / Dismiss / Apply selected"]
+  D --> LP["Link picker (modal)"]
+  D --> CF["Conflicts dialog (modal)"]
+  D --> SR["/search<br/>S-05 Keyword + date + type + tag"]
+  SR -- "open result" --> D
+  SB["Sync bar S-06 (every page)<br/>Synced · Pending · Syncing · Offline · Error<br/>Sync now · Simulate offline"] -.-> D
+  SB -.-> SR
+  D -- "sign out" --> S
+  X["/ and unknown URLs"] --> D

@@ -1,0 +1,38 @@
+sequenceDiagram
+  autonumber
+  actor U as User
+  participant UI as AI review panel
+  participant API as /api/ai/*
+  participant S as AIService
+  participant P as AIProvider
+  participant PG as PostgreSQL
+  participant LS as LocalStore (sync)
+
+  U->>UI: Extract tasks & decisions
+  UI->>API: POST {noteDate, input}  (original text is NOT modified)
+  API->>S: run(kind, input)
+  S->>PG: same input already succeeded? (input_hash)
+  alt cached
+    S-->>UI: stored output (cached = true)
+  else new request
+    S->>PG: INSERT ai_jobs (running)
+    S->>P: extractStructuredData(input) with timeout
+    alt timeout / provider error
+      S->>PG: job = timeout | failed
+      S-->>UI: 504 / 502 + retryable, notes unchanged, [Retry]
+    else answered
+      S->>S: validate with Zod schema (strict)
+      alt invalid shape
+        S->>PG: job = invalid_output (output discarded)
+        S-->>UI: 502 AI_INVALID_OUTPUT, [Retry]
+      else valid
+        S->>PG: INSERT ai_outputs (jsonb), job = succeeded
+        S-->>UI: output
+      end
+    end
+  end
+  UI-->>U: Suggestion cards next to the original (Proposed)
+  U->>UI: edit fields, Accept / Dismiss
+  U->>UI: Apply selected
+  UI->>LS: create bullets {aiOutputId} / tags {tagsAiOutputId} (normal sync ops)
+  Note over LS,PG: server links nodes.source_ai_output_id and node_tags.ai_output_id, sets ai_outputs.applied_at

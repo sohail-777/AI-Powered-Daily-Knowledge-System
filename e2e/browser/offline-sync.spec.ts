@@ -21,7 +21,7 @@ test('offline edit -> refresh while offline -> reconnect -> synced; a second dev
 
   // ---- go offline
   await A.ctx.setOffline(true);
-  await expect(A.page.getByText('You’re offline.')).toBeVisible();
+  await expect(A.page.getByText('You're offline.')).toBeVisible();
   await expect(syncStatus(A.page)).toContainText('Offline');
 
   // ---- keep working: the edit is written locally, never blocked on the network
@@ -31,13 +31,13 @@ test('offline edit -> refresh while offline -> reconnect -> synced; a second dev
 
   // ---- hard refresh with no network: the app AND the data are still there
   await A.page.reload();
-  await expect(A.page.getByText('You’re offline.')).toBeVisible();
+  await expect(A.page.getByText('You're offline.')).toBeVisible();
   await expect(bullet(A.page, 'written while offline')).toBeVisible();
 
   // ---- reconnect: automatic sync, status moves to Synced with nothing pending
   await A.ctx.setOffline(false);
   await expect(syncStatus(A.page)).toContainText('Synced', { timeout: 20_000 });
-  await expect(A.page.getByText('You’re offline.')).toHaveCount(0);
+  await expect(A.page.getByText('You're offline.')).toHaveCount(0);
 
   // ---- a second device (its own browser storage) receives the change
   const B = await newDevice(browser);
