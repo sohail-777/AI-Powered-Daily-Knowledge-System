@@ -138,6 +138,20 @@ describe('SyncEngine', () => {
     expect(engine.getStatus().state).toBe('synced');
   });
 
+  it('turning simulated offline on during an in-flight sync keeps the status offline', async () => {
+    await d.store.createNode({ noteDate: DAY, content: 'x' });
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    const realPush = api.push.bind(api);
+    api.push = async (ops) => { await gate; return realPush(ops); };
+    const running = engine.syncNow();
+    await new Promise((r) => setTimeout(r, 10));
+    engine.setSimulatedOffline(true);
+    release();
+    await running;
+    expect(engine.getStatus()).toMatchObject({ state: 'offline', online: false, simulatedOffline: true });
+  });
+
   it('notifyLocalChange updates the pending count immediately', async () => {
     await d.store.createNode({ noteDate: DAY, content: 'x' });
     engine.notifyLocalChange();

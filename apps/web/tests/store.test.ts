@@ -85,16 +85,24 @@ describe('local-first writes (no network involved)', () => {
     expect(await d.store.dayNodes(DAY)).toEqual([]);
   });
 
-  it('delete of a synced bullet queues a single delete op; children are deleted with the parent', async () => {
+  it('delete of a synced subtree queues one delete per synced bullet (root first) so the server ends exactly where this device is', async () => {
     const a = await d.store.createNode({ noteDate: DAY, content: 'A' });
     const k = await d.store.createNode({ noteDate: DAY, parentId: a.id, content: 'kid' });
     await d.store.claimBatch(10); await d.db.outbox.clear(); // pretend both reached the server
     await d.db.nodes.update(a.id, { serverVersion: 5 });
+    await d.db.nodes.update(k.id, { serverVersion: 6 });
     await d.store.deleteNode(a.id);
     const q = await ops(d);
-    expect(q).toHaveLength(1);
+    expect(q).toHaveLength(2);
     expect(q[0]).toMatchObject({ type: 'node.delete', nodeId: a.id, baseVersion: 5 });
+    expect(q[1]).toMatchObject({ type: 'node.delete', nodeId: k.id, baseVersion: 6 });
     expect((await d.db.nodes.get(k.id))!.deleted).toBe(1);
+  });
+
+  it('a bullet the server refused to create is removed locally too (its text stays in the conflicts list)', async () => {
+    const n = await d.store.createNode({ noteDate: DAY, content: 'refused' });
+    await d.store.discardUnsynced([n.id]);
+    expect(await d.store.dayNodes(DAY)).toEqual([]);
   });
 
   it('Enter splits text at the caret; a bullet with visible children gets the new bullet as FIRST child', async () => {

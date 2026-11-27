@@ -204,25 +204,58 @@ export class LocalStore {
     });
   }
 
-  /** Delete a bullet and, with it, all its children (documented rule). Returns how many bullets were removed. */
+  /**
+   * Delete a bullet and, with it, all its children (documented rule). Returns how many bullets were removed.
+   *
+   * Server convergence: the server cascades a delete to the children IT knows under that bullet, which can differ from this
+   * device's view (another device may have just moved a child away). So every bullet that already exists on the server gets its
+   * own delete operation (cheap, idempotent): the server then ends in exactly the state this device now shows.
+   * A bullet whose creation never left this device simply never existed remotely: its queued operations are cancelled.
+   */
   async deleteNode(id: string): Promise<number> {
     return this.db.transaction('rw', this.db.nodes, this.db.outbox, async () => {
       const root = await this.db.nodes.get(id);
       if (!root || root.deleted) return 0;
       const day = await this.dayNodes(root.noteDate);
-      const ids = subtreeIds(day, id);
+      const ids = subtreeIds(day, id); // parent first
       const rows = (await this.db.outbox.where('nodeId').anyOf(ids).toArray()) as OutboxRow[];
-      const rootNeverReachedServer = rows.some((r) => r.nodeId === id && r.op.type === 'node.create' && r.status === 'pending');
+      const neverSent = new Set(rows.filter((r) => r.op.type === 'node.create' && r.status === 'pending').map((r) => r.nodeId as string));
 
-      // Pending ops of removed bullets are pointless. A bullet that never reached the server simply never existed there.
-      const drop = rows.filter((r) => r.status === 'pending').map((r) => r.seq!);
+      const drop = rows.filter((r) => r.status === 'pending' && (neverSent.has(r.nodeId as string) || r.op.type !== 'node.create')).map((r) => r.seq!);
       if (drop.length) await this.db.outbox.bulkDelete(drop);
       for (const nid of ids) {
         const n = await this.db.nodes.get(nid);
         if (n) await this.db.nodes.put({ ...n, deleted: 1, updatedAt: this.now() });
       }
-      if (!rootNeverReachedServer) await this.addOp({ opId: newId(), type: 'node.delete', nodeId: id, ts: this.tick(), baseVersion: root.serverVersion });
+      for (const nid of ids) {
+        if (neverSent.has(nid)) continue;
+        const n = await this.db.nodes.get(nid);
+        await this.addOp({ opId: newId(), type: 'node.delete', nodeId: nid, ts: this.tick(), baseVersion: n?.serverVersion ?? 0 });
+      }
       return ids.length;
+    });
+  }
+
+  /**
+   * The server refused to create these bullets (their parent no longer exists there). They never existed remotely, so remove
+   * them locally too, otherwise this device would show bullets no other device has. Their text is already kept in the conflicts
+   * list ("Restore as new bullet"). Bullets that DO exist on the server are left alone: the server re-delivers them.
+   */
+  async discardUnsynced(ids: string[]): Promise<void> {
+    await this.db.transaction('rw', this.db.nodes, this.db.outbox, async () => {
+      for (const id of ids) {
+        const n = await this.db.nodes.get(id);
+        if (!n || n.deleted) continue;
+        const day = await this.dayNodes(n.noteDate);
+        for (const nid of subtreeIds(day, id)) {
+          const x = await this.db.nodes.get(nid);
+          if (!x || (nid !== id && x.serverVersion > 0)) continue;
+          await this.db.nodes.put({ ...x, deleted: 1, updatedAt: this.now() });
+          const pending = await this.db.outbox.where('nodeId').equals(nid).toArray();
+          const drop = pending.filter((r) => r.status === 'pending').map((r) => r.seq!);
+          if (drop.length) await this.db.outbox.bulkDelete(drop);
+        }
+      }
     });
   }
 

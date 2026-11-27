@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './helpers';
 
 async function scan(page: Page, label: string) {
-  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  const r = await new AxeBuilder({ page: page as never }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   const summary = r.violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`);
   expect(summary, `${label} accessibility violations`).toEqual([]);
 }
@@ -29,7 +29,7 @@ test.describe('accessibility (axe, WCAG 2.1 A/AA)', () => {
   test('offline state and error state remain readable', async ({ page, context }) => {
     await signIn(page);
     await context.setOffline(true);
-    await expect(page.getByText('You're offline.')).toBeVisible();
+    await expect(page.getByText("You're offline.")).toBeVisible();
     await scan(page, 'offline banner + sync bar');
     await context.setOffline(false);
   });

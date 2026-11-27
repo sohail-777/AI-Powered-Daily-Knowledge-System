@@ -58,13 +58,13 @@ export interface Device {
 
 let dev = 0;
 /** A "browser": its own IndexedDB (fake-indexeddb), local store, remote API client and sync engine. */
-export async function makeDevice(stack: Stack, acct: { token: string; workspaceId: string }, opts: { name?: string; factory?: IDBFactory; dbName?: string } = {}): Promise<Device> {
+export async function makeDevice(stack: Stack, acct: { token: string; workspaceId: string }, opts: { name?: string; factory?: IDBFactory; dbName?: string; clock?: () => number } = {}): Promise<Device> {
   const name = opts.name ?? `device-${++dev}`;
   const factory = opts.factory ?? new IDBFactory();
   const dbName = opts.dbName ?? 'dks-local';
   const localDb = new LocalDb(dbName, { indexedDB: factory, IDBKeyRange });
   let tick = 0;
-  const store = new LocalStore(localDb, () => Date.now() + ++tick); // strictly increasing clock per device
+  const store = new LocalStore(localDb, opts.clock ?? (() => Date.now() + ++tick)); // strictly increasing clock per device
   await store.setWorkspace(acct.workspaceId);
   const net = { online: true };
   const fetchImpl: typeof fetch = async (input, init) => {
@@ -78,7 +78,7 @@ export async function makeDevice(stack: Stack, acct: { token: string; workspaceI
     async restart() {
       engine.stop();
       localDb.close();
-      return makeDevice(stack, acct, { name, factory, dbName });
+      return makeDevice(stack, acct, { name, factory, dbName, ...(opts.clock ? { clock: opts.clock } : {}) });
     },
     stop: () => { engine.stop(); localDb.close(); },
   };

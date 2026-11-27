@@ -8,10 +8,10 @@ let stack: Stack;
 beforeAll(async () => { stack = await startStack(); });
 afterAll(async () => { await stack.close(); });
 
-async function pair() {
+async function pair(clock?: () => number) {
   const acct = await stack.newUser();
-  const a = await makeDevice(stack, acct, { name: 'laptop' });
-  const b = await makeDevice(stack, acct, { name: 'phone' });
+  const a = await makeDevice(stack, acct, { name: 'laptop', ...(clock ? { clock } : {}) });
+  const b = await makeDevice(stack, acct, { name: 'phone', ...(clock ? { clock } : {}) });
   return { acct, a, b };
 }
 const sync = async (...ds: Device[]) => { for (const d of ds) await d.engine.syncNow(); };
@@ -198,15 +198,17 @@ describe('AI flow end-to-end', () => {
 describe('convergence (randomised)', () => {
   const mulberry = (a: number) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
-  for (const seed of [1, 2, 3, 4, 5, 6]) {
+  const SEEDS = Number(process.env['CONVERGENCE_SEEDS'] ?? 8);
+  for (const seed of Array.from({ length: SEEDS }, (_, i) => i + 1)) {
     it(`seed ${seed}: two devices, random edits/moves/deletes, random sync points -> identical state`, async () => {
       const rnd = mulberry(seed);
-      const { acct, a, b } = await pair();
+      let logical = 1_800_000_000_000;                       // one shared logical clock: the run is fully deterministic per seed
+      const { acct, a, b } = await pair(() => ++logical);
       const devs = [a, b];
       for (let i = 0; i < 4; i++) await a.store.createNode({ noteDate: DAY, content: `seed ${i}` });
       await sync(a, b);
 
-      for (let step = 0; step < 60; step++) {
+      for (let step = 0; step < Number(process.env['CONVERGENCE_STEPS'] ?? 60); step++) {
         const d = devs[Math.floor(rnd() * 2)]!;
         const live = await d.store.dayNodes(DAY);
         const pick = live.length ? live[Math.floor(rnd() * live.length)]! : null;

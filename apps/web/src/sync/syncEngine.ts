@@ -51,6 +51,7 @@ export class SyncEngine {
   private set(patch: Partial<SyncStatus> & { syncing?: boolean }): void {
     const { syncing = false, ...rest } = patch;
     const merged = { ...this.status, ...rest };
+    if (this.forcedOffline) merged.online = false; // a sync that was already in flight must not report "online" after the switch
     this.status = { ...merged, state: deriveState({ online: merged.online, pending: merged.pending, error: merged.error, syncing }) };
     this.listeners.forEach((l) => l());
   }
@@ -179,6 +180,16 @@ export class SyncEngine {
           await this.store.addLocalConflict({ kind: 'rejected', nodeId: row?.nodeId ?? '', noteDate: op?.type === 'node.create' ? op.node.noteDate : null, field: r.reason ?? null, yourValue: text !== undefined ? { content: text } : null, currentValue: null });
         }
       }
+      // Bullets the server refused to create (or could not find) must not linger on this device only.
+      const discard = new Set<string>();
+      for (const r of res.results) {
+        const op = byId.get(r.opId)?.op;
+        if (!op) continue;
+        const refusedCreate = op.type === 'node.create' && (r.status === 'rejected' || (r.status === 'conflict' && r.reason === 'parent_deleted'));
+        const unknownTarget = op.type === 'node.update' && r.status === 'rejected' && r.reason === 'node_not_found';
+        if (refusedCreate || unknownTarget) discard.add(op.nodeId);
+      }
+      if (discard.size) await this.store.discardUnsynced([...discard]);
       await this.store.ackOps(res.results.map((r) => r.opId));
       await this.refreshPending();
     }

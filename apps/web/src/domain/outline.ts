@@ -66,12 +66,21 @@ export function subtreeIds<T extends OutlineNode>(nodes: T[], id: string): strin
   return out;
 }
 
+/**
+ * A key between two neighbours. Two devices can legitimately choose the SAME position (siblings are then ordered by id), and
+ * no key exists strictly between equal keys. In that rare case the new bullet goes just after them: still a valid, consistent order.
+ */
+function between(a: string | null, b: string | null): string {
+  if (a !== null && b !== null && a >= b) return keyBetween(a, null);
+  return keyBetween(a, b);
+}
+
 const siblingsOf = <T extends OutlineNode>(nodes: T[], parentId: string | null) => childrenMap(nodes).get(parentId) ?? [];
 
 /** Placement for a new bullet appended as the last child of `parentId`. */
 export function planAppend<T extends OutlineNode>(nodes: T[], parentId: string | null): Placement {
   const s = siblingsOf(nodes, parentId);
-  return { parentId, position: keyBetween(s[s.length - 1]?.position ?? null, null) };
+  return { parentId, position: between(s[s.length - 1]?.position ?? null, null) };
 }
 
 /** Placement for a new bullet directly after `id` (same parent). */
@@ -80,13 +89,13 @@ export function planAfter<T extends OutlineNode>(nodes: T[], id: string): Placem
   if (!n) return null;
   const s = siblingsOf(nodes, n.parentId);
   const i = s.findIndex((x) => x.id === id);
-  return { parentId: n.parentId, position: keyBetween(n.position, s[i + 1]?.position ?? null) };
+  return { parentId: n.parentId, position: between(n.position, s[i + 1]?.position ?? null) };
 }
 
 /** Placement for a new bullet as the FIRST child of `id`. */
 export function planFirstChild<T extends OutlineNode>(nodes: T[], id: string): Placement {
   const s = siblingsOf(nodes, id);
-  return { parentId: id, position: keyBetween(null, s[0]?.position ?? null) };
+  return { parentId: id, position: between(null, s[0]?.position ?? null) };
 }
 
 /** Tab: become the last child of the previous sibling. Not possible for the first sibling. */
@@ -116,10 +125,10 @@ export function planMove<T extends OutlineNode>(nodes: T[], id: string, dir: 'up
   const i = s.findIndex((x) => x.id === id);
   if (dir === 'up') {
     if (i <= 0) return null;
-    return { parentId: n.parentId, position: keyBetween(s[i - 2]?.position ?? null, s[i - 1]!.position) };
+    return { parentId: n.parentId, position: between(s[i - 2]?.position ?? null, s[i - 1]!.position) };
   }
   if (i < 0 || i >= s.length - 1) return null;
-  return { parentId: n.parentId, position: keyBetween(s[i + 1]!.position, s[i + 2]?.position ?? null) };
+  return { parentId: n.parentId, position: between(s[i + 1]!.position, s[i + 2]?.position ?? null) };
 }
 
 export type DropZone = 'before' | 'after' | 'inside';
@@ -135,8 +144,8 @@ export function planDrop<T extends OutlineNode>(nodes: T[], dragId: string, targ
   if (zone === 'inside') return planAppend(rest, target.id);
   const s = siblingsOf(rest, target.parentId);
   const i = s.findIndex((x) => x.id === targetId);
-  if (zone === 'before') return { parentId: target.parentId, position: keyBetween(s[i - 1]?.position ?? null, target.position) };
-  return { parentId: target.parentId, position: keyBetween(target.position, s[i + 1]?.position ?? null) };
+  if (zone === 'before') return { parentId: target.parentId, position: between(s[i - 1]?.position ?? null, target.position) };
+  return { parentId: target.parentId, position: between(target.position, s[i + 1]?.position ?? null) };
 }
 
 /** Indented outline text of the whole day (or of one bullet and its children): the "original" shown beside AI suggestions. */
