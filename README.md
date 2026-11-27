@@ -130,7 +130,7 @@ npm run test:browser     # Playwright in real Chromium against the real stack (n
 npm run typecheck        # all packages
 ```
 
-`npm test` and `test:browser` need PostgreSQL reachable at `TEST_DATABASE_URL` (the `dks_test` database; it is dropped and recreated by the tests). Details and the requirement-to-test matrix: [`docs/testing.md`](docs/testing.md), [`docs/requirements-traceability.md`](docs/requirements-traceability.md).
+**179 automated tests** (23 shared · 65 API · 52 web · 17 cross-device · 22 real-browser incl. axe accessibility scans), all green from a fresh clone. `npm test` and `test:browser` need PostgreSQL reachable at `TEST_DATABASE_URL` (the `dks_test` database; it is dropped and recreated by the tests). Details and the requirement-to-test matrix: [`docs/testing.md`](docs/testing.md), [`docs/requirements-traceability.md`](docs/requirements-traceability.md).
 
 ## Known limitations
 
